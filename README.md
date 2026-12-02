@@ -116,3 +116,7 @@ The default suite runs the real Groq client against a local HTTP server that spe
 ## Documentation
 
 Full operation-by-operation reference, error codes, limits and every setting: [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
