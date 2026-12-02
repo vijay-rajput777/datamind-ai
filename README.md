@@ -119,4 +119,6 @@ Full operation-by-operation reference, error codes, limits and every setting: [`
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Copyright (c) 2026 Vijay Rajpoot. All rights reserved.
+
+This repository and its contents (including source code, documentation, and configuration files) are proprietary. No part of this project may be copied, modified, distributed, or used in any other project without prior written permission from the copyright holder.
