@@ -1,0 +1,10 @@
+CREATE TABLE customers (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) NOT NULL, email VARCHAR(200)) COMMENT='People who buy things';
+CREATE TABLE orders (id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL, total DECIMAL(10,2), FOREIGN KEY (customer_id) REFERENCES customers(id));
+CREATE TABLE order_items (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT, sku VARCHAR(50));
+CREATE VIEW order_totals AS SELECT customer_id, SUM(total) AS spent FROM orders GROUP BY customer_id;
+INSERT INTO customers(name, email) VALUES ('Ada', 'ada@example.com'), ('Linus', 'linus@example.com');
+INSERT INTO orders(customer_id, total) VALUES (1, 10.50), (1, 20.00), (2, 5.25);
+CREATE USER 'reader'@'%' IDENTIFIED BY 'reader_pw';
+GRANT SELECT ON shop.* TO 'reader'@'%';
+CREATE USER 'writer'@'%' IDENTIFIED BY 'writer_pw';
+GRANT SELECT, INSERT, UPDATE, DELETE ON shop.* TO 'writer'@'%';

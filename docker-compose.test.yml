@@ -1,0 +1,31 @@
+# Real databases for integration tests (not part of the production stack).
+#   docker compose -f docker-compose.test.yml up -d --wait
+#   set DATAMIND_REAL_DB_TESTS=1 and run pytest tests/integration/test_real_databases.py
+services:
+  pg:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres_pw, POSTGRES_DB: shop}
+    volumes: ["./tests/fixtures/pg_init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    ports: ["55432:5432"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres -d shop && psql -U postgres -d shop -c 'select 1 from customers' >/dev/null"], interval: 3s, retries: 30}
+  mysql:
+    image: mysql:8.4
+    environment: {MYSQL_ROOT_PASSWORD: root_pw, MYSQL_DATABASE: shop}
+    volumes: ["./tests/fixtures/mysql_init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    ports: ["53306:3306"]
+    healthcheck: {test: ["CMD-SHELL", "mysql -ureader -preader_pw shop -e 'select 1 from customers'"], interval: 3s, retries: 40}
+  mongo:
+    image: mongo:7
+    environment: {MONGO_INITDB_ROOT_USERNAME: root, MONGO_INITDB_ROOT_PASSWORD: root_pw}
+    volumes: ["./tests/fixtures/mongo_init.js:/docker-entrypoint-initdb.d/init.js:ro"]
+    ports: ["57017:27017"]
+    healthcheck: {test: ["CMD-SHELL", "mongosh -u reader -p reader_pw --authenticationDatabase shop shop --quiet --eval 'db.customers.countDocuments()'"], interval: 3s, retries: 40}
+  vec:
+    image: pgvector/pgvector:pg16
+    environment: {POSTGRES_USER: vec, POSTGRES_PASSWORD: vec_pw, POSTGRES_DB: vec}
+    ports: ["55433:5432"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U vec -d vec"], interval: 3s, retries: 30}
+  redis:
+    image: redis:7-alpine
+    ports: ["56379:6379"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20}
