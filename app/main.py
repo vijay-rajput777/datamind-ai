@@ -6,7 +6,7 @@ from redis.asyncio import Redis
 from strawberry.fastapi import GraphQLRouter
 
 from app.api.health import router as health_router
-from app.api.middleware import BodyLimitMiddleware, RateLimitMiddleware, RequestIdMiddleware
+from app.api.middleware import BodyLimitMiddleware, RateLimitMiddleware, RequestIdMiddleware, SecurityHeadersMiddleware
 from app.ai.llm.client import GroqClient
 from app.ai.schema_describer import SchemaDescriber
 from app.connectors.manager import ConnectorManager
@@ -89,6 +89,7 @@ def create_app(
         )
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestIdMiddleware)
     return app
 

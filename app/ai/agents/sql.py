@@ -11,6 +11,7 @@ from app.ai.sql.mongo import parse_mongo_query
 from app.ai.sql.validator import QueryRejected, validate_sql
 from app.connectors.errors import QueryFailed
 from app.connectors.types import ConnectionType
+from app.guardrails.types import merge
 
 log = logging.getLogger("datamind.agents.sql")
 
@@ -41,6 +42,9 @@ async def execute_node(state: AnalysisState, deps: AgentDeps) -> AnalysisState:
     s = deps.settings
     attempts = state.get("attempts", 0) + 1
     try:
+        refs = deps.guard.sensitive_refs(state["query"], deps.connection_type == ConnectionType.MONGODB)
+        if refs:
+            raise QueryRejected("The query references protected columns (" + ", ".join(refs) + "). Do not select, filter or group by them.")
         if deps.connection_type == ConnectionType.MONGODB:
             mq = parse_mongo_query(state["query"], deps.schema, s.query_max_rows)
             validated = mq.describe()
@@ -63,8 +67,11 @@ async def execute_node(state: AnalysisState, deps: AgentDeps) -> AnalysisState:
             raise AnalysisFailed("QUERY_FAILED", "The database could not run a query for this question.") from None
         await deps.emit("execute", "RETRY", "failed")
         return {"attempts": attempts, "last_error": exc.detail or "the database rejected the query"}
+    rows, found = deps.guard.screen_result(result.columns, result.rows)
+    result.rows = rows
     await deps.emit("execute", "DONE", f"{len(result.rows)} rows")
     return {
+        "guardrails": merge(state.get("guardrails"), found),
         "attempts": attempts,
         "last_error": None,
         "validated_query": validated,

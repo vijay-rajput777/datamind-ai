@@ -9,6 +9,7 @@ from app.ai.llm.client import GroqClient
 from app.connectors.base import DatabaseConnector
 from app.connectors.types import ConnectionType, SchemaMetadata
 from app.core.config import Settings
+from app.guardrails.guards import Guardrails
 from app.rag.retriever import Retriever
 
 
@@ -49,6 +50,10 @@ class AgentDeps:
     retriever: Retriever | None = None
 
     @property
+    def guard(self) -> Guardrails:
+        return Guardrails(self.settings)
+
+    @property
     def has_database(self) -> bool:
         return self.connector is not None
 
@@ -78,3 +83,4 @@ class AnalysisState(TypedDict, total=False):
     attempts: int
     last_error: str | None
     answer: str
+    guardrails: list[dict[str, Any]]

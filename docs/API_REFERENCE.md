@@ -221,6 +221,29 @@ Progress events are already published to Redis (`events:document:<id>`); the `do
 
 **Running it.** In Docker the API and worker share a volume for uploads (`STORAGE_DIR`). The first worker start downloads the embedding model (about 90 MB, cached in the `hfcache` volume). Production needs shared storage if the API and worker run on different hosts (the storage class is the extension point for S3-compatible storage). `QUEUE_BACKEND=inline` runs jobs inside the API process for quick local use without a worker.
 
+## Guardrails (Phase 7)
+
+Guardrails are built in (no external service, no telemetry) and run at four stages of every question. Each action is recorded in the analysis' `guardrails` field (`stage`, `rule`, `action`, `detail`, `count`); `detail` never contains the sensitive text.
+
+```graphql
+query { analysis(id: "…") { answer guardrails { stage rule action detail count } } }
+```
+
+| Stage | What happens | Rules / actions |
+|---|---|---|
+| `input` | The question is scored for prompt-injection patterns (instruction override, prompt-extraction, role override, fake `<system>`/`[INST]` delimiters, exfiltration, jailbreak terms, SQL tautologies; Unicode look-alikes and zero-width characters are normalised first). A clear attack is rejected with `INPUT_BLOCKED` before anything runs and audited as `guardrail.block`; a weak signal is recorded and the question proceeds. | `PROMPT_INJECTION` BLOCK/FLAG |
+| `retrieval` | Document passages that contain instructions aimed at the model are dropped; PII and secrets in the remaining passages are masked before they reach the model or a citation snippet. | `PASSAGE_INJECTION` DROP, `PII_*` REDACT |
+| `result` | Queries naming a protected column/field (`SENSITIVE_COLUMNS`) are rejected and sent back for repair; `SELECT *` is allowed but protected columns come back as `[REDACTED]`. PII and secrets inside text cells are masked. | `SENSITIVE_COLUMN`, `PII_*`, `SECRET_*` REDACT |
+| `output` | The answer is masked, replaced if it reproduces internal instructions, and flagged if it states figures that appear nowhere in the data. | `SYSTEM_PROMPT_LEAK` BLOCK, `UNGROUNDED_NUMBER` FLAG, `PII_*`/`SECRET_*` REDACT |
+
+PII detected: email (partially masked), phone, SSN, payment card (Luhn-checked), IBAN, Indian PAN, IPv4. Secrets always masked: provider API keys, JWTs, private-key headers, connection strings with passwords.
+
+Settings: `GUARDRAILS_ENABLED`, `INJECTION_ACTION` (`block`|`flag`), `PII_MODE` (`mask`|`off`), `SENSITIVE_COLUMNS`.
+
+New error code: `INPUT_BLOCKED` (not retryable). Responses also carry `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store` and a restrictive CSP.
+
+**Limits.** The injection screen is heuristic and is not proof of safety; a determined attacker can phrase around any pattern list. The structural defences are what contain a successful injection: queries are parsed and must be a single read-only `SELECT` on known tables, run on read-only sessions, and untrusted text is delimited as data. The ungrounded-number check is a flag, not a fact-checker. Masking is pattern-based, so unusual formats can slip through.
+
 ## Layout
 
 See `app/`: `core` (config, db, redis, security, logging, errors), `models`, `repositories`, `services`, `graphql` (schema, types, queries, mutations, extensions, dataloaders), `api` (health, middleware). `connectors` holds the database connectors, SSRF guard and pool manager. `documents` (validation, loaders, cleaning, chunking, indexing, pipeline, storage) and `workers` (queue, ARQ worker) implement ingestion. `ai` holds the Groq client, prompts, schema tools, schema describer, query validators (`ai/sql`), the agents and the LangGraph workflow; `rag` holds the retriever; `guardrails` is a placeholder for Phase 7.

@@ -17,6 +17,8 @@ from app.connectors.types import ConnectionStatus, ConnectionType, SchemaMetadat
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import ConflictError, DataMindError, NotFoundError, RateLimitedError, ValidationFailedError
+from app.guardrails.guards import Guardrails, InputBlocked
+from app.guardrails.types import Finding, merge
 from app.core.events import analysis_channel, publish
 from app.core.redis import FixedWindowLimiter
 from app.models import Analysis, AnalysisStatus, AuditLog
@@ -80,6 +82,14 @@ class AnalysisService:
             raise ValidationFailedError(
                 f"`question` must be 1-{self.settings.max_question_chars} printable characters", field="question"
             )
+        guard_findings: list = []
+        try:
+            guard_findings = Guardrails(self.settings).check_question(question)
+        except InputBlocked as exc:
+            async with self.db.session() as s:
+                AuditRepository(s).add(AuditLog(user_id=principal.user_id, action="guardrail.block", resource="input:" + ",".join(exc.extensions.get("rules", [])), ip=ip))
+                await s.commit()
+            raise
         if not self.llm.configured:
             raise llm_error(LLMNotConfiguredError)
         if connection_id is None and not document_ids and not all_documents:
@@ -98,7 +108,7 @@ class AnalysisService:
         analysis = Analysis(
             id=uuid.uuid4(), owner_id=principal.user_id, connection_id=connection_id, question=question,
             status=AnalysisStatus.PENDING.value, steps=[], attempts=0, model=self.settings.groq_model,
-            document_ids=[str(d.id) for d in docs],
+            document_ids=[str(d.id) for d in docs], guardrails=merge(None, guard_findings) or None,
         )
         async with self.db.session() as s:
             repo = AnalysisRepository(s)
@@ -246,7 +256,12 @@ class AnalysisRunner:
                 "elapsedMs": result.get("elapsed_ms"),
             }
 
+        answer, out_findings = Guardrails(self.settings).screen_answer(final.get("answer") or "", result, final.get("question", ""))
+        final = {**final, "answer": answer or final.get("answer")}
+
         def apply(a: Analysis) -> None:
+            earlier = [Finding(**d) for d in final.get("guardrails", [])]
+            a.guardrails = merge(merge(a.guardrails, earlier), out_findings) or None
             a.status, a.finished_at = AnalysisStatus.COMPLETED.value, _now()
             a.route, a.answer, a.attempts = final.get("route"), final.get("answer"), final.get("attempts", 0)
             a.generated_query, a.explanation, a.result = final.get("validated_query"), final.get("explanation"), packed

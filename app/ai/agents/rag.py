@@ -9,6 +9,7 @@ from app.ai.agents.common import AgentDeps, AnalysisState
 from app.ai.agents.response import fallback_answer, results_for_prompt
 from app.ai.prompts.analysis import GROUNDED_SYSTEM, RESULTS_NOTE, tagged
 from app.ai.prompts.schema import clean_untrusted
+from app.guardrails.types import merge
 from app.rag.retriever import Passage
 
 log = logging.getLogger("datamind.agents.rag")
@@ -46,8 +47,9 @@ async def retrieve_node(state: AnalysisState, deps: AgentDeps) -> AnalysisState:
     await deps.checkpoint("document")
     assert deps.retriever is not None and deps.owner_id is not None
     passages = await deps.retriever.search(deps.owner_id, state["question"], [d.id for d in deps.documents])
+    passages, found = deps.guard.screen_passages(passages)
     await deps.emit("document", "DONE", f"{len(passages)} passages")
-    return {"passages": passages}
+    return {"passages": passages, "guardrails": merge(state.get("guardrails"), found)}
 
 
 async def grounded_answer_node(state: AnalysisState, deps: AgentDeps) -> AnalysisState:

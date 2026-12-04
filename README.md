@@ -34,7 +34,7 @@ LLM provider: **Groq only** (`GROQ_API_KEY`, `GROQ_MODEL`). Embeddings run local
 - **Credentials** are Fernet-encrypted (key rotation supported) and never returned or logged.
 - **SSRF protection** for database hosts: public IPs only, pinned after resolution, port and host allow/deny lists.
 - **Tenant isolation**: every query is owner-scoped; vector search is filtered by owner and re-checked in code; another user's resource looks identical to a missing one.
-- **Prompt-injection hygiene**: questions, schema names and document passages are delimited and treated as data.
+- **Guardrails** (built in, no telemetry): prompt-injection screening of questions and document passages, PII and secret masking in results, documents and answers, protected columns that are never queried or returned, system-prompt-leak and ungrounded-number checks. Every action is reported in the `guardrails` field. Questions, schema names and passages are also delimited and treated as data. See the limits in the API reference.
 - **Upload safety**: magic bytes, zip-bomb, macro and active-content checks.
 - **Privacy controls**: choose how many result rows the model sees (`LLM_ROWS_IN_PROMPT`, 0 = none) and how many are stored.
 
@@ -93,7 +93,7 @@ Import [`postman/DataMind.postman_collection.json`](postman/DataMind.postman_col
 ## Tests
 
 ```powershell
-.\.venv\Scripts\python -m pytest                                   # 296 tests, no services needed
+.\.venv\Scripts\python -m pytest                                   # 334 tests, no services needed
 $env:DATAMIND_REAL_DB_TESTS = "1"; .\.venv\Scripts\python -m pytest # 337 tests against real Postgres, MySQL, MongoDB, pgvector, Redis and the real embedding model
 $env:GROQ_API_KEY = "…"; .\.venv\Scripts\python -m pytest tests/integration/test_groq_live.py   # real Groq API
 ```
@@ -110,7 +110,7 @@ The default suite runs the real Groq client against a local HTTP server that spe
 | 4 | Groq integration, schema tools, AI schema descriptions | done |
 | 5 | LangGraph agents, read-only SQL/Mongo execution | done |
 | 6 | RAG with citations, document search | done |
-| 7 | Guardrails and security hardening | planned |
+| 7 | Guardrails: injection screening, PII/secret masking, protected columns, output checks, security headers | done |
 | 8 | Subscriptions, final docs and test pass | planned |
 
 ## Documentation

@@ -113,6 +113,15 @@ class Settings(BaseSettings):
     rag_max_documents: int = Field(20, ge=1, le=200)  # documents one question may search
     document_searches_per_hour: int = Field(300, ge=1)
 
+    # Guardrails
+    guardrails_enabled: bool = True
+    injection_action: Literal["block", "flag"] = "block"  # what to do with clear prompt-injection attempts
+    pii_mode: Literal["mask", "off"] = "mask"  # mask PII in results, retrieved text, prompts and answers
+    sensitive_columns: list[str] = [
+        "password", "passwd", "pwd", "secret", "token", "api_key", "apikey", "private_key", "ssn", "social_security",
+        "card_number", "cardnumber", "credit_card", "cvv", "cvc", "pin_code", "aadhaar", "aadhar", "passport",
+    ]  # column/field names (substring match) that are never returned and never queried
+
     cors_origins: list[str] = []
     trust_proxy_headers: bool = False  # honour X-Forwarded-For for client IP
 

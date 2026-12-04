@@ -35,6 +35,7 @@ class Analysis(IdMixin, CreatedAtMixin, Base):
     explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
     result: Mapped[dict | None] = mapped_column(JsonType, nullable=True)  # {columns, rows, truncated, rowCount}
     answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guardrails: Mapped[list | None] = mapped_column(JsonType, nullable=True)  # what the guardrails flagged, redacted or blocked
     citations: Mapped[list | None] = mapped_column(JsonType, nullable=True)  # passages the answer is grounded in
     steps: Mapped[list] = mapped_column(JsonType, nullable=False, default=list)
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

@@ -36,6 +36,15 @@ class Citation:
     score: float | None
 
 
+@strawberry.type(description="Something a guardrail noticed or did. Never contains the sensitive text itself.")
+class GuardrailFinding:
+    stage: str = strawberry.field(description="input | retrieval | result | output")
+    rule: str = strawberry.field(description="e.g. PROMPT_INJECTION, PII_EMAIL, SENSITIVE_COLUMN, SYSTEM_PROMPT_LEAK")
+    action: str = strawberry.field(description="BLOCK | REDACT | DROP | FLAG")
+    detail: str
+    count: int
+
+
 @strawberry.type
 class AnalysisError:
     code: str
@@ -55,6 +64,7 @@ class AnalysisType:
     explanation: str | None
     result: AnalysisResult | None
     citations: list[Citation]
+    guardrails: list[GuardrailFinding] = strawberry.field(description="Guardrail actions taken on this question, its data and its answer.")
     steps: list[AnalysisStep]
     attempts: int
     model: str | None
@@ -85,6 +95,10 @@ class AnalysisType:
                     chunk_index=c.get("chunkIndex"), snippet=c["snippet"], score=c.get("score"),
                 )
                 for c in (a.citations or [])
+            ],
+            guardrails=[
+                GuardrailFinding(stage=g["stage"], rule=g["rule"], action=g["action"], detail=g.get("detail", ""), count=g.get("count", 1))
+                for g in (a.guardrails or [])
             ],
             steps=[
                 AnalysisStep(step=s["step"], status=s["status"], detail=s.get("detail"), at=datetime.fromisoformat(s["at"]))
